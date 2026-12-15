@@ -12,6 +12,7 @@
     "check:config:templates": "node scripts/validate-config.mjs --template wrangler.example.jsonc examples/kv-only/wrangler.example.jsonc examples/vector-search/wrangler.example.jsonc",
     "check": "npm run build:v8-package && npm run test && npm run check:config:lite && npm run check:config:v8 && npm run check:config:templates",
     "seed:sample": "node scripts/seed-sample.mjs",
+    "migrate:v8": "node scripts/v8-migrate.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "engines": {

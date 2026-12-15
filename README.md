@@ -2,14 +2,18 @@
 
 **让想留下的记忆，不再困在某一个应用里。**
 
-一个简单、可自部署的外置记忆库。部署在你自己的 Cloudflare
-账号中，供获得授权的 AI 客户端使用。
+把想记住的事放在自己的 Cloudflare 账号里，换个支持远程 MCP 的 AI 客户端也能读回来。每条记忆有个名称（key），就像文件名。只有调用工具时才读写，不会自动保存整段对话。
 
-每条记忆都有一个 key，可以把它理解成文件名。AI 可以在获得授权后保存、读取、查找或删除你指定的记忆。你可以只让一个 AI 使用，也可以让多个支持远程 MCP 的客户端共用同一份记忆。
+| 你想做到什么 | 从这里开始 | 怎样算成功 |
+| --- | --- | --- |
+| 第一次用，记住并取回一件事 | [Lite 四步部署](#四步完成) · [复制给 Agent](docs/AI_DEPLOY_LITE.md) | 用新名称存、读、删除一条虚构记录 |
+| 忘了记录叫什么，想按意思搜 | [新建 V8](v8/README.md#新建-v8) · [复制给 Agent](v8/README.md#交给-agent) | 换一种说法能搜回测试内容 |
+| Lite 已经有数据，想保留记录 | [升级助手，先预览](docs/LITE_TO_V8.md) | 核对旧 KV、索引和旧内容，再切换客户端 |
+| 已部署，卡在连接 | [按输入框选连接方式](CLIENTS.md) | 普通客户端能列出并调用工具 |
 
-它不会自动读取聊天记录；只有当 AI 调用记忆工具时，系统才会保存或返回你指定的内容。
+第一次用只需 GitHub 和 Cloudflare 账号。Lite 不用买服务器或域名，也不用先装开发工具。
 
-基础版部署在**你自己的 Cloudflare 账号**中：不用买服务器，不用买域名，也不用在电脑上安装开发工具。准备一个 GitHub 账号和一个 Cloudflare 账号，跟着下面四步即可。
+**关于 V9**　[公开开发分支](https://github.com/camellia041002/personal-ai-memory/blob/codex/v9-infra/docs/V9_LOCAL_IMPLEMENTATION.md) 另有说明。本页的 Lite 和 V8 共用同一把普通钥匙时可以读写同一份记忆，名称前缀只用于整理。需要分开访问时请用独立的库。这里的部署步骤不包含自动浮现或多角色权限分区。
 
 ## 项目概览
 
@@ -66,7 +70,8 @@ https://你的项目名.你的子域名.workers.dev/mcp/你的MEMORY_TOKEN
 把连接地址添加到 AI 客户端后，可以对 AI 说：
 
 ```text
-请把“我喜欢用深色模式”保存为一条测试记忆，然后读取它给我看，最后删除这条测试记忆。
+请生成一个全新的随机测试名称。先确认没有同名记录，再保存“野餐毯放在玄关竹篮里”。
+按完整名称读回。只删除刚才新建的那条，删除前核对名称和内容。
 ```
 
 能完成保存、读取和删除，基本流程就通了。
@@ -117,7 +122,12 @@ V8 现在有独立的 Deploy to Cloudflare 按钮，代码入口就是 [`v8`](v8
 > [!WARNING]
 > **已经在用 Lite 时，不要把 V8 按钮新建的空 KV 当成原来的记忆库。** 刚部署后看不到旧记忆，不代表记忆丢失；新 V8 Worker 只是还没有绑定到原来的 KV。
 
-升级前先确认 Lite 和 V8 位于同一个 Cloudflare 账号，并记下 Lite Worker 的 `MEMORY` 当前绑定的是哪个 KV。不要删除原 Lite Worker 或原 KV。
+**推荐先用[升级助手](docs/LITE_TO_V8.md)**。它会逐页清点，确认后再逐条补索引，支持中断续跑。以下是同一套接口的手动操作，二选一即可。
+
+<details>
+<summary>手动操作与接口示例</summary>
+
+请先备份并暂停客户端写入。升级前先确认 Lite 和 V8 位于同一个 Cloudflare 账号，并记下 Lite Worker 的 `MEMORY` 当前绑定的是哪个 KV。不要删除原 Lite Worker 或原 KV。
 
 1. 打开 [`v8` 部署说明](v8/README.md)，完成 V8 部署以及 Vectorize 的 `1024`、`cosine` 设置。部署按钮会先为 V8 创建一个新的空 KV，这是正常现象。
 2. 在 Cloudflare 控制台打开新建的 V8 Worker，进入 **Settings → Bindings**，找到名称为 `MEMORY` 的 KV namespace binding，把它改为原 Lite Worker 使用的那个 KV，然后保存并部署。只更换它指向的 KV，不要修改绑定名称 `MEMORY`。
@@ -158,6 +168,8 @@ Content-Type: application/json
 旧 Lite Worker 和按钮新建的空 KV 是否删除，可以等以上检查全部完成后再决定。
 
 `ADMIN_TOKEN` 只能用于 `/admin/*` 管理接口，不要放进 AI 客户端，也不要截图、提交到代码或贴到公开聊天中。
+
+</details>
 
 ## 从 V1 到 V8
 

@@ -18,6 +18,8 @@
 - [进阶版本总览](ADVANCED.md)：比较索引版与 Hybrid V8，并提供对应代码入口。
 - [Cloudflare 部署边界](CLOUDFLARE_DEPLOYMENT.md)：资源、最小权限、交付清单与秘密禁区。
 
+- [保留 Lite 数据升级 V8](LITE_TO_V8.md)，先预览，再补建与复核。
+
 ## 理解设计
 
 - [架构说明](../ARCHITECTURE.md)：Lite/V8 组件、读写、搜索和恢复路径。
