@@ -15,7 +15,7 @@ import {
 } from "./core.js";
 import {isNoticeKey, updateNotice} from "./update-notice.js";
 
-const SERVER_VERSION = "8.0.0-public.3";
+const SERVER_VERSION = "8.0.0-public.4";
 const EMBEDDING_MODEL = "@cf/qwen/qwen3-embedding-0.6b";
 const FINAL_TOP_K = 5;
 const VECTOR_CANDIDATES = 40;

@@ -2,11 +2,11 @@
   "project": "personal-ai-memory",
   "channel": "stable",
   "lite": {
-    "version": "lite-public.2",
+    "version": "lite-public.3",
     "important": false
   },
   "v8": {
-    "version": "8.0.0-public.3",
+    "version": "8.0.0-public.4",
     "important": false
   }
 }

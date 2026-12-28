@@ -1,6 +1,7 @@
 // KV operational state has a key longer than the public 200-character limit.
 // It cannot be created, read or deleted through the memory tools.
 const NOTICE_DAY = 86_400_000;
+const NOTICE_QUIET_PERIOD = 30 * NOTICE_DAY;
 const checkedBindings = new WeakMap();
 function noticeKey(profile) {
   return ("__personal_ai_memory_internal_version_check__" + profile).padEnd(201, "_");
@@ -56,7 +57,15 @@ export async function updateNotice(env, profile, installed, request = fetch, now
         }
       }
     } catch { /* Cache failed attempts too. */ }
-    await kv.put(key, JSON.stringify({schema:"version-check/1",at:now,shown:next?.version || shown}));
+    // Migrate an old cache only once. Daily checks must never move the quiet period.
+    const last = previous.notifiedAt === undefined && previous.shown ? previous.at : previous.notifiedAt;
+    const notifiedAt = Number.isSafeInteger(last) && last <= now ? last : null;
+    if (next && next.important !== true && notifiedAt !== null && now - notifiedAt < NOTICE_QUIET_PERIOD) {
+      next = undefined;
+    }
+    await kv.put(key, JSON.stringify({
+      schema:"version-check/1", at:now, shown:next?.version || shown, notifiedAt:next ? now : notifiedAt
+    }));
     if (!next) return;
     const title = profile === "lite" ? "Lite" : "V8";
     const kind = next.important === true ? "重要修复" : "可选更新";

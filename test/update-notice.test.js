@@ -61,6 +61,38 @@ for(const [label,worker,profile] of [["Lite",lite,"lite"],["V8 standalone",v8,"v
     }
   });
 }
+for(const profile of ["lite","v8"]){
+  test(profile+" limits notices across cold starts without delaying important fixes",async()=>{
+    const kv=storage(),start=Date.now();
+    const installed=manifest[profile].version;
+    const version=n=>installed.replace(/\d+$/,String(n));
+    const run=(day,n,important=false)=>updateNotice({MEMORY:{...kv}},profile,installed,
+      async()=>Response.json({...manifest,[profile]:{version:version(n),important}}),start+day*86400000);
+    assert.equal(await run(0,1),undefined);
+    assert.ok((await run(1,10)).text.includes(version(10)));
+    for(let d=2;d<=30;d++) assert.equal(await run(d,10+d),undefined);
+    assert.ok((await run(31,41)).text.includes(version(41)));
+    assert.equal(await run(32,42,"true"),undefined);
+    assert.match((await run(33,43,true)).text,/重要修复/);
+    assert.equal(await run(34,43,true),undefined);
+    assert.equal(await run(62,44),undefined);
+    assert.ok((await run(63,45)).text.includes(version(45)));
+    assert.equal(await run(100,45),undefined);
+  });
+}
+
+test("upgrading a legacy cache does not move its previous check time forward",async()=>{
+  const kv=storage(),start=Date.now();
+  const run=day=>updateNotice({MEMORY:{...kv}},"lite",manifest.lite.version,
+    async()=>Response.json(next),start+86400000*day);
+  await run(0);
+  const key=[...kv.rows.keys()].find(isNoticeKey);
+  kv.rows.set(key,JSON.stringify({schema:"version-check/1",at:start,shown:"lite-public.2"}));
+  assert.equal(await run(1),undefined);
+  assert.equal(await run(29),undefined);
+  assert.ok((await run(30)).text.includes(next.lite.version));
+});
+
 test("a cached notice survives a new binding, applies only to matching versions and skips failures",async()=>{
   const env={MEMORY:storage()};
   let now=Date.now(), calls=0;
