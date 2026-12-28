@@ -1,0 +1,12 @@
+{
+  "project": "personal-ai-memory",
+  "channel": "stable",
+  "lite": {
+    "version": "lite-public.2",
+    "important": false
+  },
+  "v8": {
+    "version": "8.0.0-public.3",
+    "important": false
+  }
+}

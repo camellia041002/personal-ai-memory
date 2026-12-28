@@ -200,7 +200,76 @@ function scoreCandidate(row, query, semanticScore, exactSource) {
   };
 }
 
-const SERVER_VERSION = "8.0.0-public.2";
+// KV operational state has a key longer than the public 200-character limit.
+// It cannot be created, read or deleted through the memory tools.
+const NOTICE_DAY = 86_400_000;
+const checkedBindings = new WeakMap();
+function noticeKey(profile) {
+  return ("__personal_ai_memory_internal_version_check__" + profile).padEnd(201, "_");
+}
+function isNoticeKey(key) {
+  return key === noticeKey("lite") || key === noticeKey("v8");
+}
+
+function revision(profile, version) {
+  if (typeof version !== "string" || version.length > 40) return null;
+  const pattern = profile === "lite" ? /^lite-public\.(0|[1-9]\d{0,5})$/ :
+    /^8\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})-public\.(0|[1-9]\d{0,5})$/;
+  return pattern.exec(version)?.slice(1).map(Number) || null;
+}
+
+function later(profile, version, installed) {
+  const a = revision(profile, version);
+  const b = revision(profile, installed);
+  if (!a || !b) return false;
+  const i = a.findIndex((value,index) => value !== b[index]);
+  return i >= 0 && a[i] > b[i];
+}
+
+async function updateNotice(env, profile, installed, request = fetch, now = Date.now()) {
+  const kv = env.MEMORY;
+  if (!kv || String(env.MCP_UPDATE_CHECK) === "0") return;
+  try {
+    const recent = checkedBindings.get(kv) || {};
+    if (now < recent[profile]) return;
+    recent[profile] = now + NOTICE_DAY;
+    checkedBindings.set(kv, recent);
+    const key = noticeKey(profile);
+    const raw = await kv.get(key);
+    const previous = raw === null ? {} : JSON.parse(raw);
+    // Never overwrite pre-existing unrelated KV data.
+    if (raw !== null && previous?.schema !== "version-check/1") return;
+    if (Number.isSafeInteger(previous.at) && previous.at <= now && now - previous.at < NOTICE_DAY) {
+      recent[profile] = previous.at + NOTICE_DAY;
+      return;
+    }
+    const shown = later(profile, previous.shown, installed) ? previous.shown : installed;
+    let next;
+    try {
+      const response = await request("https://raw.githubusercontent.com/camellia041002/personal-ai-memory/main/updates.json", {
+        redirect:"error", credentials:"omit", signal:AbortSignal.timeout(2500),
+      });
+      if (response.ok && Number(response.headers.get("content-length")) <= 4096) {
+        const body = await response.text();
+        if (body.length <= 4096) {
+          const meta = JSON.parse(body);
+          if (meta?.project === "personal-ai-memory" && meta.channel === "stable" &&
+              later(profile, meta[profile]?.version, shown)) next = meta[profile];
+        }
+      }
+    } catch { /* Cache failed attempts too. */ }
+    await kv.put(key, JSON.stringify({schema:"version-check/1",at:now,shown:next?.version || shown}));
+    if (!next) return;
+    const title = profile === "lite" ? "Lite" : "V8";
+    const kind = next.important === true ? "重要修复" : "可选更新";
+    return {type:"text", text:"【记忆库 " + title + " " + kind + "】" + installed + " → " +
+      next.version + "。仅为版本提示，请勿写入记忆。升级前请和对方确认。https://github.com/camellia041002/personal-ai-memory/tree/main/" + profile};
+  } catch {
+    return;
+  }
+}
+
+const SERVER_VERSION = "8.0.0-public.3";
 const EMBEDDING_MODEL = "@cf/qwen/qwen3-embedding-0.6b";
 const FINAL_TOP_K = 5;
 const VECTOR_CANDIDATES = 40;
@@ -210,7 +279,7 @@ const MIN_URL_TOKEN_LENGTH = 43;
 const URL_TOKEN_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname === "/") return landingPage();
@@ -245,7 +314,12 @@ export default {
       if (method === "tools/call") {
         const result = await callTool(params?.name, params?.arguments ?? {}, env);
         const text = typeof result === "string" ? result : JSON.stringify(result, null, 2);
-        return jsonResponse(rpcResult(id, { content: [{ type: "text", text }] }), 200, env);
+        const content = [{ type: "text", text }];
+        if (ctx && ["get_memory","find_memory_keys","get_recent_dailies","search_memories"].includes(params.name)) {
+          const notice = await updateNotice(env, "v8", SERVER_VERSION);
+          if (notice) content.push(notice);
+        }
+        return jsonResponse(rpcResult(id, { content }), 200, env);
       }
       return jsonResponse(rpcError(id, -32601, "Method not found"), 200, env);
     } catch (error) {
@@ -546,7 +620,7 @@ async function handleAdmin(request, env, url) {
       const prefix = typeof body.prefix === "string" && body.prefix ? body.prefix : undefined;
       const page = await env.MEMORY.list({ cursor: body.cursor || undefined, prefix, limit });
       return jsonResponse({
-        keys: page.keys.map(({ name }) => ({ key: name, ...classifyKey(name) })),
+        keys: page.keys.filter(({name}) => !isNoticeKey(name)).map(({ name }) => ({ key: name, ...classifyKey(name) })),
         listComplete: page.list_complete,
         cursor: page.list_complete ? null : page.cursor,
       }, 200, env);
