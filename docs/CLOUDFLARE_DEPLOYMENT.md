@@ -27,7 +27,7 @@ Hybrid V8 的 `v8` 子目录现已提供 Deploy to Cloudflare 配置：自动声
 | Account / Vectorize / Edit | 不需要 | 必需 | 必需 | 创建和维护向量索引 |
 | Account / D1 / Edit | 不需要 | 不需要 | 必需 | 创建数据库、执行迁移 |
 
-Workers AI binding 本身写在 Wrangler 配置里，由 Worker 运行时调用；上表不把 Workers AI REST 权限列为普通部署必需项。如果部署助手还要在 Worker 外直接调用 Workers AI REST API，Cloudflare 当前文档要求 `Workers AI Read` 与 `Workers AI Edit`，但这不是本项目正常部署所需动作。
+Workers AI binding 本身写在 Wrangler 配置里，由 Worker 运行时调用；上表不把 Workers AI REST 权限列为普通部署必需项。如果部署时还需要在 Worker 外直接调用 Workers AI REST API，Cloudflare 当前文档要求 `Workers AI Read` 与 `Workers AI Edit`，但这不是本项目正常部署所需动作。
 
 若 Cloudflare/Wrangler 当前部署流程提示还需要 `Account Settings Read`、`User Details Read` 或 `Memberships Read` 来识别账号，可在核对官方说明后追加只读权限。Cloudflare 自动创建的 Workers Builds Token 当前还可能包含 Workers Routes Edit；仅使用 `workers.dev` 的手工最小权限设计不需要 DNS 权限，也不应添加与目标资源无关的编辑权限。
 

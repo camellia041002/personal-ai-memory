@@ -2,7 +2,7 @@
 
 [返回项目首页](../README.md) · [返回文档导航](README.md)
 
-把下面整段交给你信任的 AI 编程助手。优先让它引导你使用仓库首页的 Cloudflare 部署按钮；这条路线不需要把 Cloudflare API Token 发给 AI。
+把下面整段提示词发给你信任的 AI。优先让它带你用仓库首页的 Cloudflare 部署按钮，这样就不用把 Cloudflare API Token 发给 AI。
 
 ```text
 请帮我把 personal-ai-memory Lite 部署到我自己的 Cloudflare 账号。
